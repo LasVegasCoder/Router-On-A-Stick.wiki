@@ -1,7 +1,11 @@
 # Welcome to the Router-On-A-Stick wiki!
 
 ***
-> Router on a stick setup using Linux server 64bit, 32bit server will not work.
+>Router On a Stick using Ubuntu Linux as Router and Host.
+
+ 
+
+Router on a stick setup using Linux server 64bit, 32bit server will not work.
 
 ##   What we're going to accomplish with this setup are:
   * Ability to have Web Servers on a distributed network
