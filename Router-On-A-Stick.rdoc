@@ -1,0 +1,127 @@
+= Welcome to the Router-On-A-Stick wiki!
+>Router On a Stick using Ubuntu Linux as Router and Host.
+
+ 
+
+Router on a stick setup using Linux server 64bit, 32bit server will not work.
+
+##   What we're going to accomplish with this setup are:
+  * Ability to have Web Servers on a distributed network
+  * Create Database servers on a distributed network
+  * Setup a Media Server for live broadcast
+  * Setup a Mail Server
+  * Setup a Window 8/10 on the network
+  * Setup File Servers Master & Slave
+  * Setup Phone Server
+  * Setup Dev Server
+  * Hardening security
+  * and more.
+
+Imagine if you could carry all of the above in a flash disk? Let's say you could plug your flash disk into any computer boot and have access to virtual resources that was created by you, e.g Windows 8/10, Web Servers, Mail Servers and other VPS.
+
+In this project, we are going to create a similar but not in a flash disk, on a dedicated server.  However you could use the same techniques to create yours on your dedicated server  with smaller disk size, then image the hard disk as .iso, burn it into flash disk, you have the entire setup in a flash disk now.
+
+First thing is to get a dedicated server, the disk size depends on your project and how you would like to expand. You do not necessarily need to have an humongous disk size since you could still attach disks to the server a smaller disk to get the basic rolling would suffice. 
+
+login as: root
+root@176.9.7.184's password:
+
+-------------------------------------------------------------------
+
+  Welcome to the Hetzner Rescue System.
+
+  This Rescue System is based on Debian 9 (stretch) with a newer
+  kernel. You can install software as in a normal system.
+
+  To install a new operating system from one of our prebuilt
+  images, run 'installimage' and follow the instructions.
+
+  More information at http://wiki.hetzner.de
+
+-------------------------------------------------------------------
+
+Hardware data:
+
+   CPU1: Intel(R) Core(TM) i7-4770 CPU @ 3.40GHz (Cores 8)
+   Memory:  32037 MB
+   Disk /dev/sda: 2000 GB (=> 1863 GiB)
+   Disk /dev/sdb: 2000 GB (=> 1863 GiB)
+   Total capacity 3726 GiB with 2 Disks
+
+Network data:
+   eth0  LINK: yes
+         MAC:  d0:0d:0e:e0:00:00
+         IP:   123.4.5.678
+         IPv6: 2a01:4f8:140:00b0::2/64
+         RealTek RTL-8169 Gigabit Ethernet driver
+
+
+INSTALLATION 
+
+                Hetzner Online GmbH - installimage
+
+  Your server will be installed now, this will take some minutes
+             You can abort at any time with CTRL+C ...
+
+         :  Reading configuration                           done
+         :  Loading image file variables                    done
+         :  Loading ubuntu specific functions               done
+   1/17  :  Deleting partitions                             done
+   2/17  :  Test partition size                             done
+   3/17  :  Creating partitions and /etc/fstab              done
+   4/17  :  Creating software RAID level 1                  done
+   5/17  :  Creating LVM volumes                            done
+   6/17  :  Formatting partitions
+         :    formatting /dev/md/0 with ext3                done
+         :    formatting /dev/vg0/swap with swap            done
+         :    formatting /dev/vg0/root with ext4            done
+         :    formatting /dev/vg0/utils with ext4           done
+   7/17  :  Mounting partitions                             done
+   8/17  :  Sync time via ntp                               done
+         :  Importing public key for image validation       done
+   9/17  :  Validating image before starting extraction     done
+  10/17  :  Extracting image (local)                        done
+  11/17  :  Setting up network config                       done
+  12/17  :  Executing additional commands
+         :    Setting hostname                              done
+         :    Generating new SSH keys                       done
+         :    Generating mdadm config                       done
+         :    Generating ramdisk                            done
+         :    Generating ntp config                         done
+  13/17  :  Setting up miscellaneous files                  done
+  14/17  :  Configuring authentication
+         :    Setting root password                         done
+         :    Enabling SSH root login with password         done
+  15/17  :  Installing bootloader grub                      done
+  16/17  :  Running some ubuntu specific functions          done
+  17/17  :  Clearing log files                              done
+
+                  INSTALLATION COMPLETE
+   You can now reboot and log in to your new system with
+  the same password as you logged in to the rescue system.
+
+root@rescue ~ #
+
+reboot
+
+= SECURE THE PERIMETER 
+
+iptables -F  ( Default rule remains.)
+iptables -A FORWARD -j DROP
+iptables -A OUTPUT -j ACCEPT
+
+iptables -A INPUT -i lo -j ACCEPT
+iptables -A INPUT ! -i lo -d 127.0.0.0/8 -j DROP
+iptables -A INPUT -m state --state ESTABLISHED,RELATED -j ACCEPT
+
+Allow inbound on certain port(s)
+iptables -A INPUT -p tcp -m multiport --dports 443,80,9678
+
+iptables -N ACL16
+iptables -A ACL16 -s xxx.xxx.xxx.xxx -j RETURN  # whitelisted
+iptables -A ACL16 -s yyy.yyy.yyy.yyy -j RETURN  # whitelisted
+iptables -A ACL16 -j DROP
+
+iptables -A INPUT -j ACL16
+iptables -A INPUT -p tcp --dport 9678 -j ACCEPT
+iptables -A INPUT -j DROP
