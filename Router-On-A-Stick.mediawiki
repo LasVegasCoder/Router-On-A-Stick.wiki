@@ -125,3 +125,92 @@ iptables -A ACL16 -j DROP
 iptables -A INPUT -j ACL16
 iptables -A INPUT -p tcp --dport 9678 -j ACCEPT
 iptables -A INPUT -j DROP
+
+A few more tweaks: make sure relatime is set (though I think this may be the default), and set up mail + mdadm monitoring for disk failures.
+
+cp /etc/fstab /etc/fstab.`date +%F`
+
+nano /etc/fstab  # change defaults to defaults,relatime on /dev/vg0/root
+
+aptitude install postfix  # Internet site profile
+
+echo 'name: me@example.com
+root: me@example.com' >> /etc/aliases
+
+newaliases
+Test that a RAID failure does result in a mail notification.
+
+mdadm --manage --set-faulty /dev/md0 /dev/sdb1
+
+mdadm /dev/md0 -r /dev/sdb1   # remove disk
+mdadm /dev/md0 -a /dev/sdb1   # re-add disk
+Now set up smartd for other disk status warnings.
+
+sed -e 's/^#start_smartd=yes/start_smartd=yes/' -i.`date +%F` /etc/default/smartmontools
+
+cp /etc/smartd.conf /etc/smartd.conf.`date +%F`
+
+echo '
+/dev/sda -a -o on -S on -s (S/../.././02|L/../../3/03) -m root -M test
+/dev/sdb -a -o on -S on -s (S/../.././04|L/../../7/03) -m root -M test
+' > /etc/smartd.conf
+
+/etc/init.d/smartmontools restart
+Now we're ready to get going with Xen. I use the deprecated xm toolstack, because I couldn't get the new xl toolstack to work. It might just be me, but I'm not sure xl is ready for primetime.
+
+I also switch the Xen kernel to be the default, and set the Dom0 (host) machine to use a constant 1GB of RAM.
+
+sed -i.`date +%F` 's/TOOLSTACK=.*\+/TOOLSTACK="xm"/' /etc/default/xen
+
+sed -i.`date +%F` 's/^GRUB_DEFAULT=.*/GRUB_DEFAULT="Xen 4.1-amd64"/' /etc/default/grub
+
+echo 'GRUB_CMDLINE_XEN="dom0_mem=1024M"' >> /etc/default/grub
+
+update-grub
+Now I set up the network. As I recall, the Xen documentation claims you don't need to manually set up a bridge, but this turns out to be a lie.
+
+Obviously you'll use the address, netmask and gateway you got from Hetzner here.
+
+cp /etc/network/interfaces /etc/network/interfaces.`date +%F`
+
+echo 'auto lo
+iface lo inet loopback
+
+auto xenbr0
+iface xenbr0 inet static
+ address nnn.nnn.nnn.nnn
+ netmask mmm.mmm.mmm.mmm
+ gateway ggg.ggg.ggg.ggg
+ bridge_ports eth0
+ bridge_stp off
+ bridge_fd 1
+ bridge_hello 2
+ bridge_maxage 12
+
+pre-up iptables-restore < /etc/iptables.rules' > /etc/network/interfaces
+Hetzner suggests proxy_arp (http://wiki.hetzner.de/index.php/Zusaetzliche_IP-Adressen/en). Xen suggests disabling iptables on the bridge (http://wiki.xen.org/wiki/Network_Configuration_Examples_%28Xen_4.1%2B%29).
+
+echo '
+net.ipv4.conf.default.proxy_arp = 1
+net.bridge.bridge-nf-call-ip6tables = 0
+net.bridge.bridge-nf-call-iptables = 0
+net.bridge.bridge-nf-call-arptables = 0' >> /etc/sysctl.conf
+Now I get xen to run the appropriate scripts for bridged networking. I also change Dom0 memory settings.
+
+nano /etc/xen/xend-config.sxp
+
+# uncomment:
+network-script network-bridge
+vif-script vif-bridge
+
+# change:
+(dom0-min-mem 1024)
+(enable-dom0-ballooning no)
+I prefer to prevent DomU (guest) hibernation, because it doesn't seem to work reliably.
+
+sed -r \
+-e 's/^XENDOMAINS_RESTORE=.*/XENDOMAINS_RESTORE=false/' \
+-e 's/^XENDOMAINS_SAVE=.*/XENDOMAINS_SAVE=""/' \
+-i.`date +%F` /etc/default/xendomains
+
+reboot
